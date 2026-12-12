@@ -1,0 +1,18 @@
+# Packages for the Part reading page.
+# Install paddlepaddle from the CPU index, not the default GPU build:
+#   pip install paddlepaddle==3.2.0 -i https://www.paddlepaddle.org.cn/packages/stable/cpu/
+#
+# baumer-neoapi is not on PyPI. Install the Windows wheel that came with neoAPI 1.5.0:
+#   pip install baumer_neoapi-1.5.0-cp34-abi3-cp34m-cp35m-cp36m-cp37m-cp38-cp39-cp310-cp311-cp312-none-win_amd64.whl
+#
+# A Baumer camera also needs the Baumer USB driver, or Baumer Camera Explorer,
+# installed on that PC. That driver is not a Python package. The full Baumer
+# GAPI C++ SDK is not required. Photo-only use does not need the driver or the wheel.
+
+paddlepaddle==3.2.0
+paddleocr==3.7.0
+paddlex==3.7.2
+opencv-contrib-python==4.10.0.84
+numpy==2.3.5
+pillow==13.0.0
+zxing-cpp==3.2.1

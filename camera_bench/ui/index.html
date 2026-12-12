@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Part reading</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Figtree:wght@400;600&family=IBM+Plex+Mono&display=swap">
+  <style>
+    :root {
+      color-scheme: light;
+      --wash: #e4edf2;
+      --panel: #f4f8fa;
+      --ink: #143049;
+      --muted: #5c7284;
+      --line: #c5d4de;
+      --plate: #1f6b4a;
+      --plate-ink: #f3fff8;
+      --well: #1c3344;
+      --error: #9b2c2c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--wash);
+      color: var(--ink);
+      font: 15px/1.45 Figtree, "Segoe UI", sans-serif;
+    }
+    button, input { font: inherit; }
+    :focus-visible { outline: 2px solid var(--plate); outline-offset: 2px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      padding: 14px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; flex-direction: column; gap: 0; }
+    .eyebrow {
+      margin: 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+    .steps {
+      display: flex;
+      gap: 4px;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      background: #d7e3eb;
+    }
+    .steps li { color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 12px; }
+    .steps li[aria-current="step"] { background: var(--plate); color: var(--plate-ink); }
+    main {
+      padding: 20px 24px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .toolbar, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .actions { margin-top: 12px; }
+    .row h2 { margin-right: auto; }
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button:disabled { color: #93a4b1; border-color: var(--line); cursor: default; }
+    button.primary { background: var(--plate); border-color: var(--plate); color: var(--plate-ink); }
+    button.primary:disabled { background: #8eae9d; border-color: #8eae9d; color: var(--plate-ink); }
+    input[type="text"] {
+      width: 180px;
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+    .light {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--error);
+      box-shadow: inset 0 0 0 1px rgba(20, 48, 73, 0.25);
+    }
+    .light.on { background: var(--plate); }
+    .well {
+      position: relative;
+      margin-top: 12px;
+      padding: 22px;
+      background: var(--well);
+    }
+    .mark {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: #d5e4ee;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+    .tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+    .bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+    .br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+    .stage {
+      position: relative;
+      min-height: 440px;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+    }
+    .drop { text-align: center; padding: 24px; color: #d5e4ee; }
+    .drop strong {
+      display: block;
+      margin-bottom: 6px;
+      color: #fff;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    canvas { display: block; cursor: crosshair; background: #fff; max-width: 100%; }
+    canvas[hidden] { display: none; }
+    .hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; min-height: 1.2em; }
+    h2 {
+      margin: 0 0 8px;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .block + .block { margin-top: 18px; }
+    .lines { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; max-height: 240px; overflow: auto; }
+    .lines li {
+      position: relative;
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      background: #fff;
+      border: 1px solid var(--ink);
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 14px;
+    }
+    .lines li::before {
+      content: "";
+      position: absolute;
+      left: -12px;
+      top: 50%;
+      width: 12px;
+      height: 1px;
+      background: var(--ink);
+    }
+    .lines.fresh li { animation: rise 180ms ease; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lines.fresh li { animation: none; }
+    }
+    .error { color: var(--error); }
+    .sheet { width: 100%; margin-top: 8px; background: #fff; border: 1px solid var(--ink); }
+    .sheet[hidden] { display: none; }
+    @media (max-width: 900px) {
+      header { flex-wrap: wrap; }
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <p class="eyebrow">Live</p>
+      <h1>Part reading</h1>
+    </div>
+    <ol class="steps" id="steps">
+      <li data-step="prepare" aria-current="step">Prepare</li>
+      <li data-step="read">Read</li>
+      <li data-step="review">Review</li>
+    </ol>
+  </header>
+  <main id="layout">
+    <section class="panel" aria-labelledby="prepare-title">
+      <h2 id="prepare-title">Camera</h2>
+      <div class="toolbar">
+        <label class="hint" for="ip">Camera IP</label>
+        <input id="ip" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="192.168.0.10">
+        <button id="connect" type="button">Connect</button>
+        <span id="light" class="light" role="img" aria-label="Camera disconnected"></span>
+        <button id="left" type="button" disabled>Rotate left</button>
+        <button id="right" type="button" disabled>Rotate right</button>
+        <button id="clear" type="button" disabled>Clear region</button>
+      </div>
+      <div class="well">
+        <span class="mark tl"></span>
+        <span class="mark tr"></span>
+        <span class="mark bl"></span>
+        <span class="mark br"></span>
+        <div class="stage" id="stage">
+          <div class="drop" id="empty">
+            <strong>Connect the Baumer camera</strong>
+            Then drag a rectangle around the engraving.
+          </div>
+          <canvas id="canvas" hidden role="img" aria-label="Live view"></canvas>
+        </div>
+      </div>
+      <p class="hint" id="region">No camera yet.</p>
+      <div class="row actions">
+        <button id="run" class="primary" type="button" disabled>Read region</button>
+      </div>
+    </section>
+    <section class="panel" id="review" aria-labelledby="review-title">
+      <div class="block">
+        <div class="row">
+          <h2 id="review-title">Reading</h2>
+          <button id="copy" type="button" disabled>Copy</button>
+        </div>
+        <p id="answer-empty" class="hint">Frame the text, then read the region.</p>
+        <ol class="lines" id="lines"></ol>
+        <p id="timing" class="hint"></p>
+      </div>
+      <div class="block">
+        <h2>Marked sheet</h2>
+        <p id="sheet-note" class="hint">The sheet appears after the reading.</p>
+        <img id="sheet" class="sheet" alt="Marked sheet with the predicted words" hidden>
+      </div>
+    </section>
+  </main>
+  <script>
+    const ip = document.getElementById("ip");
+    const connectBtn = document.getElementById("connect");
+    const light = document.getElementById("light");
+    const canvas = document.getElementById("canvas");
+    const empty = document.getElementById("empty");
+    const stage = document.getElementById("stage");
+    const region = document.getElementById("region");
+    const run = document.getElementById("run");
+    const left = document.getElementById("left");
+    const right = document.getElementById("right");
+    const clearBtn = document.getElementById("clear");
+    const lines = document.getElementById("lines");
+    const answerEmpty = document.getElementById("answer-empty");
+    const timing = document.getElementById("timing");
+    const sheet = document.getElementById("sheet");
+    const sheetNote = document.getElementById("sheet-note");
+    const copy = document.getElementById("copy");
+    const stepItems = document.querySelectorAll("#steps li");
+
+    const state = {
+      image: null,
+      rotation: 0,
+      roi: null,
+      drag: null,
+      ready: false,
+      linked: false,
+      busy: false,
+      lastLines: [],
+    };
+
+    function setStep(name) {
+      stepItems.forEach((item) => {
+        if (item.dataset.step === name) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+    }
+
+    function rotatedSize() {
+      const image = state.image;
+      if (state.rotation % 180 === 0) return [image.width, image.height];
+      return [image.height, image.width];
+    }
+
+    function viewScale(width, height) {
+      const maxW = Math.max(280, stage.clientWidth - 2);
+      const maxH = Math.min(window.innerHeight * 0.58, 680);
+      return Math.min(maxW / width, maxH / height, 1);
+    }
+
+    function paint() {
+      if (!state.image) return;
+      const [width, height] = rotatedSize();
+      const scale = viewScale(width, height);
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(scale, 0, 0, scale, width / 2 * scale, height / 2 * scale);
+      ctx.rotate(state.rotation * Math.PI / 180);
+      ctx.drawImage(state.image, -state.image.width / 2, -state.image.height / 2);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      if (state.roi && state.roi.w > 0 && state.roi.h > 0) {
+        const x = state.roi.x * scale;
+        const y = state.roi.y * scale;
+        const w = state.roi.w * scale;
+        const h = state.roi.h * scale;
+        ctx.fillStyle = "rgba(28, 51, 68, 0.55)";
+        ctx.beginPath();
+        ctx.rect(0, 0, canvas.width, canvas.height);
+        ctx.rect(x, y, w, h);
+        ctx.fill("evenodd");
+        ctx.strokeStyle = "#f4f8fa";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x, y, w, h);
+        region.textContent = `Region ${Math.round(state.roi.w)} × ${Math.round(state.roi.h)} px. The shaded area is left out.`;
+      } else if (!state.drag) {
+        region.textContent = state.linked
+          ? "Region: whole picture. Drag to leave out the rest."
+          : "The camera is not connected.";
+      }
+    }
+
+    function point(event) {
+      const [width, height] = rotatedSize();
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (width / rect.width);
+      const y = (event.clientY - rect.top) * (height / rect.height);
+      return {
+        x: Math.min(width, Math.max(0, x)),
+        y: Math.min(height, Math.max(0, y)),
+      };
+    }
+
+    function syncButtons() {
+      const hasImage = Boolean(state.image);
+      left.disabled = !hasImage || state.busy;
+      right.disabled = !hasImage || state.busy;
+      clearBtn.disabled = !state.roi || state.busy;
+      run.disabled = !state.linked || !state.ready || state.busy;
+      connectBtn.disabled = state.busy;
+      if (state.busy) run.textContent = "Reading region";
+      else if (!state.ready) run.textContent = "Loading reader";
+      else run.textContent = "Read region";
+    }
+
+    function applyStatus(body) {
+      state.linked = Boolean(body.connected);
+      light.classList.toggle("on", state.linked);
+      light.setAttribute("aria-label", state.linked ? "Camera connected" : "Camera disconnected");
+      if (!state.linked && body.error && !state.image) {
+        region.textContent = body.error;
+        region.classList.add("error");
+      } else if (!state.image && !body.error) {
+        region.classList.remove("error");
+        region.textContent = "No camera yet.";
+      } else if (state.linked) {
+        region.classList.remove("error");
+      }
+      syncButtons();
+    }
+
+    async function watchModel() {
+      try {
+        const response = await fetch("/api/health");
+        const body = await response.json();
+        if (body.ready) {
+          state.ready = true;
+          syncButtons();
+          return;
+        }
+      } catch (error) {
+        // The reader is still starting.
+      }
+      window.setTimeout(watchModel, 500);
+    }
+
+    async function watchCamera() {
+      try {
+        const response = await fetch("/api/camera", { cache: "no-store" });
+        applyStatus(await response.json());
+      } catch (error) {
+        state.linked = false;
+        light.classList.remove("on");
+        light.setAttribute("aria-label", "Camera disconnected");
+        syncButtons();
+      }
+      window.setTimeout(watchCamera, 1000);
+    }
+
+    async function watchLive() {
+      if (state.linked) {
+        try {
+          const response = await fetch("/api/live.jpg", { cache: "no-store" });
+          if (response.ok) {
+            const bitmap = await createImageBitmap(await response.blob());
+            if (state.image && (state.image.width !== bitmap.width || state.image.height !== bitmap.height)) {
+              state.roi = null;
+            }
+            if (state.image && state.image.close) state.image.close();
+            state.image = bitmap;
+            empty.hidden = true;
+            canvas.hidden = false;
+            if (!state.drag) paint();
+            syncButtons();
+          }
+        } catch (error) {
+          // The next poll will try again. The live view keeps its last frame.
+        }
+      }
+      window.setTimeout(watchLive, 120);
+    }
+
+    connectBtn.addEventListener("click", async () => {
+      connectBtn.disabled = true;
+      region.classList.remove("error");
+      try {
+        const response = await fetch("/api/camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ip: ip.value.trim() }),
+        });
+        const body = await response.json();
+        applyStatus(body);
+        if (!body.connected) {
+          region.classList.add("error");
+          region.textContent = body.error || "The camera did not connect.";
+        }
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = "The camera did not connect.";
+      } finally {
+        syncButtons();
+      }
+    });
+
+    function turn(delta) {
+      if (!state.image || state.busy) return;
+      state.rotation = (state.rotation + delta + 360) % 360;
+      state.roi = null;
+      paint();
+      region.classList.remove("error");
+      region.textContent = "Rotated. Draw the region again, or read the whole picture.";
+      setStep("prepare");
+      syncButtons();
+    }
+    left.addEventListener("click", () => turn(-90));
+    right.addEventListener("click", () => turn(90));
+    clearBtn.addEventListener("click", () => {
+      state.roi = null;
+      paint();
+      syncButtons();
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (!state.image || state.busy) return;
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // Some events cannot capture the pointer. Dragging still tracks the canvas.
+      }
+      const start = point(event);
+      state.drag = start;
+      state.roi = { x: start.x, y: start.y, w: 0, h: 0 };
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!state.drag) return;
+      const current = point(event);
+      state.roi = {
+        x: Math.min(state.drag.x, current.x),
+        y: Math.min(state.drag.y, current.y),
+        w: Math.abs(current.x - state.drag.x),
+        h: Math.abs(current.y - state.drag.y),
+      };
+      paint();
+    });
+    canvas.addEventListener("pointerup", () => {
+      state.drag = null;
+      if (state.roi && (state.roi.w < 8 || state.roi.h < 8)) state.roi = null;
+      paint();
+      syncButtons();
+    });
+    window.addEventListener("resize", paint);
+
+    function showAnswer(body) {
+      lines.replaceChildren();
+      lines.classList.remove("fresh");
+      state.lastLines = body.lines;
+      if (body.lines.length) {
+        answerEmpty.hidden = true;
+        body.lines.forEach((line) => {
+          const item = document.createElement("li");
+          item.textContent = line;
+          lines.appendChild(item);
+        });
+        lines.classList.add("fresh");
+        timing.textContent = `${body.seconds.toFixed(2)} s`;
+      } else {
+        answerEmpty.hidden = false;
+        answerEmpty.textContent = "No text found in that region.";
+        timing.textContent = `${body.seconds.toFixed(2)} s`;
+      }
+      copy.disabled = body.lines.length === 0;
+      sheet.onload = () => {
+        sheet.hidden = false;
+        sheetNote.textContent = "Underlines mark the words. Each box is the prediction.";
+        setStep("review");
+      };
+      sheet.hidden = true;
+      sheet.src = body.annotated;
+      setStep("review");
+    }
+
+    run.addEventListener("click", async () => {
+      if (!state.linked || !state.ready || state.busy) return;
+      const rotation = state.rotation;
+      const roi = state.roi ? { x: state.roi.x, y: state.roi.y, w: state.roi.w, h: state.roi.h } : null;
+      state.busy = true;
+      setStep("read");
+      syncButtons();
+      lines.replaceChildren();
+      lines.classList.remove("fresh");
+      answerEmpty.hidden = false;
+      answerEmpty.classList.remove("error");
+      answerEmpty.textContent = "Reading the region.";
+      timing.textContent = "";
+      sheet.hidden = true;
+      sheet.removeAttribute("src");
+      sheetNote.textContent = "The sheet appears after the reading.";
+      try {
+        const response = await fetch("/api/ocr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ rotation, roi }),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "The region could not be read.");
+        showAnswer(body);
+      } catch (error) {
+        answerEmpty.classList.add("error");
+        answerEmpty.hidden = false;
+        answerEmpty.textContent = error.message || "The region could not be read.";
+        setStep("prepare");
+      } finally {
+        state.busy = false;
+        syncButtons();
+      }
+    });
+
+    copy.addEventListener("click", async () => {
+      if (!state.lastLines.length) return;
+      try {
+        await navigator.clipboard.writeText(state.lastLines.join("\n"));
+        copy.textContent = "Copied";
+        window.setTimeout(() => { copy.textContent = "Copy"; }, 1200);
+      } catch (error) {
+        copy.textContent = "Copy failed";
+      }
+    });
+
+    ip.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") connectBtn.click();
+    });
+
+    watchModel();
+    watchCamera();
+    watchLive();
+  </script>
+</body>
+</html>

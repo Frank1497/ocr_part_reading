@@ -1,0 +1,1373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Part reading</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Figtree:wght@400;600&family=IBM+Plex+Mono&display=swap">
+  <style>
+    :root {
+      color-scheme: light;
+      --wash: #e4edf2;
+      --panel: #f4f8fa;
+      --ink: #143049;
+      --muted: #5c7284;
+      --line: #c5d4de;
+      --plate: #1f6b4a;
+      --plate-ink: #f3fff8;
+      --well: #1c3344;
+      --error: #9b2c2c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--wash);
+      color: var(--ink);
+      font: 15px/1.45 Figtree, "Segoe UI", sans-serif;
+    }
+    button { font: inherit; }
+    :focus-visible { outline: 2px solid var(--plate); outline-offset: 2px; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      padding: 14px 24px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; flex-direction: column; gap: 0; }
+    .eyebrow {
+      margin: 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    h1 {
+      margin: 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      line-height: 1;
+    }
+    .steps {
+      display: flex;
+      gap: 4px;
+      margin: 0;
+      padding: 4px;
+      list-style: none;
+      background: #d7e3eb;
+    }
+    .steps li { color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 12px; }
+    .steps li[aria-current="step"] { background: var(--plate); color: var(--plate-ink); }
+    main {
+      padding: 20px 24px 32px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.25fr) minmax(300px, 0.75fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+    .toolbar, .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .actions { margin-top: 12px; }
+    .row h2 { margin-right: auto; }
+    button {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 12px;
+      cursor: pointer;
+    }
+    button:disabled { color: #93a4b1; border-color: var(--line); cursor: default; }
+    button.primary { background: var(--plate); border-color: var(--plate); color: var(--plate-ink); }
+    button.primary:disabled { background: #8eae9d; border-color: #8eae9d; color: var(--plate-ink); }
+    .sources button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: #fff; }
+    .toolbar[hidden] { display: none; }
+    input[type="text"], select {
+      border: 1px solid var(--line);
+      background: #fff;
+      color: var(--ink);
+      padding: 8px 10px;
+    }
+    input[type="text"] { width: 168px; }
+    input[type="range"] { width: 140px; accent-color: var(--plate); }
+    #confidence-value {
+      min-width: 2.4ch;
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      color: var(--ink);
+    }
+    #lock-name { width: 120px; }
+    .locks { list-style: none; margin: 8px 0 0; padding: 0; }
+    .locks li {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin: 0 0 6px;
+      color: var(--ink);
+      font-size: 13px;
+    }
+    .locks .on { font-weight: 600; }
+    .locks .held { color: var(--plate); font-weight: 600; }
+    .locks .miss { color: var(--muted); }
+    .locks button { padding: 4px 8px; }
+    .zone {
+      margin-top: 10px;
+      padding: 0 10px 10px;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .zone summary {
+      cursor: pointer;
+      padding: 8px 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }
+    .zone .toolbar { margin-top: 0; }
+    select { max-width: 260px; }
+    .light {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--error);
+      box-shadow: inset 0 0 0 1px rgba(20, 48, 73, 0.25);
+    }
+    .light.on { background: var(--plate); }
+    input[type="file"] { display: none; }
+    .well {
+      position: relative;
+      margin-top: 12px;
+      padding: 22px;
+      background: var(--well);
+    }
+    .mark {
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-color: #d5e4ee;
+      border-style: solid;
+      pointer-events: none;
+    }
+    .tl { top: 8px; left: 8px; border-width: 2px 0 0 2px; }
+    .tr { top: 8px; right: 8px; border-width: 2px 2px 0 0; }
+    .bl { bottom: 8px; left: 8px; border-width: 0 0 2px 2px; }
+    .br { bottom: 8px; right: 8px; border-width: 0 2px 2px 0; }
+    .stage {
+      position: relative;
+      min-height: 440px;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+    }
+    .stage.dropping { outline: 2px solid #d5e4ee; outline-offset: 4px; }
+    .drop { text-align: center; padding: 24px; color: #d5e4ee; }
+    .drop strong {
+      display: block;
+      margin-bottom: 6px;
+      color: #fff;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    canvas { display: block; cursor: crosshair; background: #fff; max-width: 100%; }
+    canvas[hidden] { display: none; }
+    .veil {
+      position: absolute;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(28, 51, 68, 0.72);
+      color: #fff;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 28px;
+      letter-spacing: 0.04em;
+    }
+    .veil.show { display: grid; }
+    .hint { margin: 8px 0 0; color: var(--muted); font-size: 13px; min-height: 1.2em; }
+    h2 {
+      margin: 0 0 8px;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+    }
+    .block + .block { margin-top: 18px; }
+    .lines { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; max-height: 360px; overflow: auto; }
+    .lines li {
+      position: relative;
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      background: #fff;
+      border: 1px solid var(--ink);
+      font-family: "IBM Plex Mono", ui-monospace, monospace;
+      font-size: 14px;
+    }
+    .lines li::before {
+      content: "";
+      position: absolute;
+      left: -12px;
+      top: 50%;
+      width: 12px;
+      height: 1px;
+      background: var(--ink);
+    }
+    .lines li.region-name {
+      margin-top: 12px;
+      padding: 0 0 2px;
+      background: transparent;
+      border: 0;
+      font-family: "Barlow Condensed", "Arial Narrow", sans-serif;
+      font-size: 16px;
+      letter-spacing: 0.04em;
+    }
+    .lines li.region-name::before { display: none; }
+    .sheets { display: flex; flex-direction: column; gap: 8px; }
+    .lines.fresh li { animation: rise 180ms ease; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .lines.fresh li { animation: none; }
+    }
+    .error { color: var(--error); }
+    .sheet { width: 100%; margin-top: 8px; background: #fff; border: 1px solid var(--ink); }
+    .sheet[hidden] { display: none; }
+    @media (max-width: 900px) {
+      header { flex-wrap: wrap; }
+      main { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <p class="eyebrow">Bench</p>
+      <h1>Part reading</h1>
+    </div>
+    <ol class="steps" id="steps">
+      <li data-step="prepare" aria-current="step">Prepare</li>
+      <li data-step="read">Read</li>
+      <li data-step="review">Review</li>
+    </ol>
+  </header>
+  <main id="layout">
+    <section class="panel" aria-labelledby="prepare-title">
+      <h2 id="prepare-title">Input</h2>
+      <div class="toolbar sources" role="group" aria-label="Input">
+        <button id="source-photo" type="button" aria-pressed="true">Photo</button>
+        <button id="source-camera" type="button" aria-pressed="false">Camera</button>
+      </div>
+      <div class="toolbar" id="photo-tools">
+        <button id="upload" type="button">Choose photo</button>
+        <input id="file" type="file" accept="image/*">
+      </div>
+      <div class="toolbar" id="camera-tools" hidden>
+        <label class="hint" for="ip">Camera IP</label>
+        <input id="ip" type="text" inputmode="decimal" spellcheck="false" autocomplete="off" placeholder="192.168.1.2">
+        <button id="connect" type="button">Connect</button>
+        <span id="light" class="light" role="img" aria-label="Camera disconnected"></span>
+      </div>
+      <div class="toolbar" id="gige-tools" hidden>
+        <label class="hint" for="gige">GigE camera</label>
+        <select id="gige">
+          <option value="">No GigE camera yet</option>
+        </select>
+        <button id="gige-find" type="button">Find GigE</button>
+        <button id="gige-connect" type="button">Connect GigE</button>
+      </div>
+      <div class="toolbar" id="usb-tools" hidden>
+        <label class="hint" for="usb">USB camera</label>
+        <select id="usb">
+          <option value="">No USB camera yet</option>
+        </select>
+        <button id="usb-find" type="button">Find USB</button>
+        <button id="usb-connect" type="button">Connect USB</button>
+      </div>
+      <div class="toolbar sources" role="group" aria-label="Tool">
+        <button id="tool-roi" type="button" aria-pressed="true">Draw region</button>
+        <button id="tool-extract" type="button" aria-pressed="false">Feature extractor</button>
+      </div>
+      <details class="zone" open>
+        <summary>Regions</summary>
+        <div class="toolbar">
+          <button id="left" type="button" disabled>Rotate left</button>
+          <button id="right" type="button" disabled>Rotate right</button>
+          <button id="clear" type="button" disabled>Clear region</button>
+        </div>
+      </details>
+      <details class="zone" open>
+        <summary>Feature extractor</summary>
+        <div class="toolbar" id="feature-tools">
+          <button id="lock" type="button" disabled>Feature extractor</button>
+          <label class="hint" for="lock-name">Name</label>
+          <input id="lock-name" type="text" maxlength="40" placeholder="Part" autocomplete="off">
+          <button id="save-lock" type="button" disabled>Save</button>
+          <button id="apply-locks" type="button" disabled>Apply</button>
+          <label class="hint" for="confidence">Confidence</label>
+          <input id="confidence" type="range" min="0" max="100" value="70">
+          <span id="confidence-value">70</span>
+        </div>
+        <ul id="lock-list" class="locks"></ul>
+      </details>
+      <div class="well">
+        <span class="mark tl"></span>
+        <span class="mark tr"></span>
+        <span class="mark bl"></span>
+        <span class="mark br"></span>
+        <div class="stage" id="stage">
+          <div class="drop" id="empty">
+            <strong id="empty-title">Drop the part photo</strong>
+            <span id="empty-note">Or switch to Camera and find a Baumer camera.</span>
+          </div>
+          <canvas id="canvas" hidden role="img" aria-label="Photo"></canvas>
+          <div class="veil" id="veil">Reading the region</div>
+        </div>
+      </div>
+      <p class="hint" id="region">No photo yet.</p>
+      <div class="row actions">
+        <button id="run" class="primary" type="button" disabled>Read region</button>
+      </div>
+    </section>
+    <section class="panel" id="review" aria-labelledby="review-title">
+      <div class="block">
+        <div class="row">
+          <h2 id="review-title">Reading</h2>
+          <button id="copy" type="button" disabled>Copy</button>
+        </div>
+        <p id="answer-empty" class="hint">Frame the text, then read the region.</p>
+        <ol class="lines" id="lines"></ol>
+        <p id="timing" class="hint"></p>
+      </div>
+      <div class="block">
+        <h2>Marked sheet</h2>
+        <p id="sheet-note" class="hint">The sheet appears after the reading.</p>
+        <div id="sheets" class="sheets"></div>
+      </div>
+    </section>
+  </main>
+  <script>
+    const fileInput = document.getElementById("file");
+    const upload = document.getElementById("upload");
+    const sourcePhoto = document.getElementById("source-photo");
+    const sourceCamera = document.getElementById("source-camera");
+    const photoTools = document.getElementById("photo-tools");
+    const cameraTools = document.getElementById("camera-tools");
+    const gigeTools = document.getElementById("gige-tools");
+    const gigeSelect = document.getElementById("gige");
+    const gigeFind = document.getElementById("gige-find");
+    const gigeConnect = document.getElementById("gige-connect");
+    const usbTools = document.getElementById("usb-tools");
+    const usbSelect = document.getElementById("usb");
+    const usbFind = document.getElementById("usb-find");
+    const usbConnect = document.getElementById("usb-connect");
+    const ip = document.getElementById("ip");
+    const connectBtn = document.getElementById("connect");
+    const light = document.getElementById("light");
+    const emptyTitle = document.getElementById("empty-title");
+    const emptyNote = document.getElementById("empty-note");
+    const canvas = document.getElementById("canvas");
+    const empty = document.getElementById("empty");
+    const stage = document.getElementById("stage");
+    const veil = document.getElementById("veil");
+    const region = document.getElementById("region");
+    const run = document.getElementById("run");
+    const left = document.getElementById("left");
+    const right = document.getElementById("right");
+    const clearBtn = document.getElementById("clear");
+    const toolRoi = document.getElementById("tool-roi");
+    const toolExtract = document.getElementById("tool-extract");
+    const lockBtn = document.getElementById("lock");
+    const lockName = document.getElementById("lock-name");
+    const saveLock = document.getElementById("save-lock");
+    const applyLocksBtn = document.getElementById("apply-locks");
+    const lockList = document.getElementById("lock-list");
+    const confidence = document.getElementById("confidence");
+    const confidenceValue = document.getElementById("confidence-value");
+    const review = document.getElementById("review");
+    const lines = document.getElementById("lines");
+    const answerEmpty = document.getElementById("answer-empty");
+    const timing = document.getElementById("timing");
+    const sheets = document.getElementById("sheets");
+    const sheetNote = document.getElementById("sheet-note");
+    const copy = document.getElementById("copy");
+    const stepItems = document.querySelectorAll("#steps li");
+
+    const state = {
+      name: "",
+      source: "photo",
+      tool: "roi",
+      linked: false,
+      opening: false,
+      image: null,
+      rotation: 0,
+      rois: [],
+      draft: null,
+      drag: null,
+      locked: false,
+      held: false,
+      applied: false,
+      canSave: false,
+      follow: false,
+      stopped: false,
+      applying: false,
+      appliedIds: {},
+      matches: 0,
+      confidence: 70,
+      locks: [],
+      lockStatus: {},
+      ready: false,
+      busy: false,
+      lastLines: [],
+    };
+
+    function setStep(name) {
+      stepItems.forEach((item) => {
+        if (item.dataset.step === name) item.setAttribute("aria-current", "step");
+        else item.removeAttribute("aria-current");
+      });
+    }
+
+    function rotatedSize() {
+      const image = state.image;
+      if (state.rotation % 180 === 0) return [image.width, image.height];
+      return [image.height, image.width];
+    }
+
+    function viewScale(width, height) {
+      const maxW = Math.max(280, stage.clientWidth - 2);
+      const maxH = Math.min(window.innerHeight * 0.58, 680);
+      return Math.min(maxW / width, maxH / height, 1);
+    }
+
+    function rectPoints(roi) {
+      return [
+        { x: roi.x, y: roi.y },
+        { x: roi.x + roi.w, y: roi.y },
+        { x: roi.x + roi.w, y: roi.y + roi.h },
+        { x: roi.x, y: roi.y + roi.h },
+      ];
+    }
+
+    function roiPoints(roi) {
+      return roi.points || rectPoints(roi);
+    }
+
+    function visibleRegions() {
+      const list = state.rois.slice();
+      if (state.draft && state.draft.w > 0 && state.draft.h > 0) list.push(state.draft);
+      return list;
+    }
+
+    function describeRegions() {
+      const count = state.rois.length;
+      if (state.applied) {
+        const held = state.locks.filter((item) => state.lockStatus[item.id] === "held").length;
+        return `${held} of ${state.locks.length} locks held. Confidence ${state.confidence}.`;
+      }
+      if (state.locked) {
+        if (state.held) return `Features held · ${state.matches} matches. Confidence ${state.confidence}.`;
+        return "The feature extractor is not holding. Move confidence, or stop it and try again.";
+      }
+      if (count >= 12) return "12 regions is the limit. Clear last to remove one.";
+      if (!count) {
+        return state.source === "camera"
+          ? (state.linked ? "Whole picture. Drag to add a region." : "The camera is not connected.")
+          : "Whole photo. Drag to add a region.";
+      }
+      if (count === 1 && Number.isFinite(state.rois[0].w)) {
+        const roi = state.rois[0];
+        return `Region 1 · ${Math.round(roi.w)} × ${Math.round(roi.h)} px. Drag to add another.`;
+      }
+      return `${count} regions. Drag to add another. The shaded area is left out.`;
+    }
+
+    function paint() {
+      if (!state.image) return;
+      const [width, height] = rotatedSize();
+      const scale = viewScale(width, height);
+      canvas.width = Math.max(1, Math.round(width * scale));
+      canvas.height = Math.max(1, Math.round(height * scale));
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(scale, 0, 0, scale, width / 2 * scale, height / 2 * scale);
+      ctx.rotate(state.rotation * Math.PI / 180);
+      ctx.drawImage(state.image, -state.image.width / 2, -state.image.height / 2);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      const regions = visibleRegions();
+      if (regions.length) {
+        ctx.fillStyle = "rgba(28, 51, 68, 0.55)";
+        ctx.beginPath();
+        ctx.rect(0, 0, canvas.width, canvas.height);
+        regions.forEach((roi) => {
+          const pts = roiPoints(roi);
+          ctx.moveTo(pts[0].x * scale, pts[0].y * scale);
+          pts.slice(1).forEach((point) => ctx.lineTo(point.x * scale, point.y * scale));
+          ctx.closePath();
+        });
+        ctx.fill("evenodd");
+        ctx.lineWidth = 2;
+        ctx.font = "600 14px Figtree, sans-serif";
+        ctx.textBaseline = "top";
+        regions.forEach((roi, index) => {
+          const pts = roiPoints(roi).map((point) => ({ x: point.x * scale, y: point.y * scale }));
+          const followed = !roi.extract && (roi.held || state.held || state.applied);
+          const tone = roi.extract ? "#e2a317" : (followed ? "#8fd0a8" : "#f4f8fa");
+          ctx.strokeStyle = tone;
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          pts.slice(1).forEach((point) => ctx.lineTo(point.x, point.y));
+          ctx.closePath();
+          ctx.stroke();
+          const label = roi.lock
+            ? `${String(roi.lock).slice(0, 12)} ${roi.region || index + 1}`
+            : String(index + 1);
+          const pad = 4;
+          const boxW = ctx.measureText(label).width + pad * 2;
+          ctx.fillStyle = roi.extract ? "#8a5a10" : "#143049";
+          ctx.fillRect(pts[0].x, pts[0].y, boxW, 18);
+          ctx.fillStyle = roi.extract ? "#fff4d6" : "#f4f8fa";
+          ctx.fillText(label, pts[0].x + pad, pts[0].y + 2);
+        });
+      }
+      if (!state.drag) region.textContent = describeRegions();
+    }
+
+    function point(event) {
+      const [width, height] = rotatedSize();
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * (width / rect.width);
+      const y = (event.clientY - rect.top) * (height / rect.height);
+      return {
+        x: Math.min(width, Math.max(0, x)),
+        y: Math.min(height, Math.max(0, y)),
+      };
+    }
+
+    function syncButtons() {
+      const hasImage = Boolean(state.image);
+      left.disabled = !hasImage || state.busy;
+      right.disabled = !hasImage || state.busy;
+      clearBtn.disabled = !state.rois.length || state.busy;
+      clearBtn.textContent = state.rois.length > 1 ? "Clear last" : "Clear region";
+      const pictureReady = state.source === "camera" ? state.linked : Boolean(state.image);
+      const extractMode = state.tool === "extract";
+      lockBtn.disabled = state.busy || (!state.follow && (!extractMode || !pictureReady || !state.rois.length));
+      lockBtn.textContent = state.follow ? "Stop extractor" : "Feature extractor";
+      saveLock.disabled = state.busy || !extractMode || !state.canSave;
+      applyLocksBtn.disabled = state.busy || !activeIds().length || !pictureReady;
+      confidence.disabled = state.busy || !extractMode;
+      run.disabled = state.busy || !state.ready || (state.source === "camera" ? !state.linked : !hasImage);
+      upload.disabled = state.busy;
+      connectBtn.disabled = state.busy || state.opening;
+      gigeFind.disabled = state.busy || state.opening;
+      gigeConnect.disabled = state.busy || state.opening || !gigeSelect.value;
+      usbFind.disabled = state.busy || state.opening;
+      usbConnect.disabled = state.busy || state.opening || !usbSelect.value;
+      if (state.busy) run.textContent = state.rois.length > 1 ? "Reading regions" : "Reading region";
+      else if (!state.ready) run.textContent = "Loading reader";
+      else run.textContent = state.rois.length > 1 ? "Read regions" : "Read region";
+      veil.classList.toggle("show", state.busy && state.source === "photo");
+    }
+
+    async function loadFile(file) {
+      if (!file || !file.type.startsWith("image/")) return;
+      state.image = await createImageBitmap(file);
+      state.name = file.name;
+      state.source = "photo";
+      showSource();
+      state.rotation = 0;
+      state.rois = [];
+      state.draft = null;
+      state.locked = false;
+      state.held = false;
+      state.applied = false;
+      state.canSave = false;
+      empty.hidden = true;
+      canvas.hidden = false;
+      stage.classList.add("ready");
+      setStep("prepare");
+      paint();
+      syncButtons();
+      if (activeIds().length) applyLocks();
+    }
+
+    upload.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (file) loadFile(file);
+    });
+    stage.addEventListener("dragover", (event) => {
+      event.preventDefault();
+      stage.classList.add("dropping");
+    });
+    stage.addEventListener("dragleave", () => stage.classList.remove("dropping"));
+    stage.addEventListener("drop", (event) => {
+      event.preventDefault();
+      stage.classList.remove("dropping");
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+
+    function turn(delta) {
+      if (!state.image || state.busy) return;
+      state.rotation = (state.rotation + delta + 360) % 360;
+      state.draft = null;
+      state.held = false;
+      state.canSave = false;
+      if (activeIds().length) {
+        state.locked = false;
+        state.rois = [];
+        paint();
+        applyLocks();
+        return;
+      }
+      state.rois = [];
+      state.locked = false;
+      state.applied = false;
+      unlockFeatures();
+      paint();
+      region.textContent = "Rotated. Draw the regions again, or read the whole photo.";
+      setStep("prepare");
+      syncButtons();
+    }
+    left.addEventListener("click", () => turn(-90));
+    right.addEventListener("click", () => turn(90));
+    clearBtn.addEventListener("click", () => {
+      state.rois.pop();
+      state.draft = null;
+      state.held = false;
+      if (state.locked) {
+        if (state.rois.length) {
+          fetch("/api/features", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ drop: true }),
+          }).catch(() => {});
+        } else {
+          state.locked = false;
+          unlockFeatures();
+        }
+      }
+      paint();
+      syncButtons();
+    });
+
+    canvas.addEventListener("pointerdown", (event) => {
+      if (!state.image || state.busy || state.locked || state.applied || state.rois.length >= 12) return;
+      try {
+        canvas.setPointerCapture(event.pointerId);
+      } catch (error) {
+        // Some events cannot capture the pointer. Dragging still tracks the canvas.
+      }
+      const start = point(event);
+      state.drag = start;
+      state.draft = { x: start.x, y: start.y, w: 0, h: 0, extract: state.tool === "extract" };
+    });
+    canvas.addEventListener("pointermove", (event) => {
+      if (!state.drag) return;
+      const current = point(event);
+      state.draft = {
+        x: Math.min(state.drag.x, current.x),
+        y: Math.min(state.drag.y, current.y),
+        w: Math.abs(current.x - state.drag.x),
+        h: Math.abs(current.y - state.drag.y),
+        extract: state.tool === "extract",
+      };
+      paint();
+    });
+    function finishDrag() {
+      const draft = state.draft;
+      state.drag = null;
+      state.draft = null;
+      if (draft && draft.w >= 8 && draft.h >= 8 && state.rois.length < 12) {
+        draft.extract = state.tool === "extract";
+        state.rois.push(draft);
+      }
+      paint();
+      syncButtons();
+    }
+    canvas.addEventListener("pointerup", finishDrag);
+    canvas.addEventListener("pointercancel", () => {
+      state.drag = null;
+      state.draft = null;
+      paint();
+      syncButtons();
+    });
+    window.addEventListener("resize", paint);
+
+    function preparedCanvas() {
+      const [width, height] = rotatedSize();
+      const full = document.createElement("canvas");
+      full.width = width;
+      full.height = height;
+      const ctx = full.getContext("2d");
+      ctx.translate(width / 2, height / 2);
+      ctx.rotate(state.rotation * Math.PI / 180);
+      ctx.drawImage(state.image, -state.image.width / 2, -state.image.height / 2);
+      return full;
+    }
+
+    function readingsOf(region) {
+      const found = Array.isArray(region.lines) ? region.lines.slice() : [];
+      const codes = Array.isArray(region.codes) ? region.codes : [];
+      codes.forEach((code) => {
+        if (code && code.text) found.push(`${code.kind}: ${code.text}`);
+      });
+      return found;
+    }
+
+    function showAnswer(body) {
+      review.hidden = false;
+      lines.replaceChildren();
+      lines.classList.remove("fresh");
+      sheets.replaceChildren();
+      const regions = Array.isArray(body.regions) && body.regions.length
+        ? body.regions
+        : [{ label: "", lines: body.lines || [], codes: body.codes || [], annotated: body.annotated, seconds: body.seconds }];
+      const many = regions.length > 1;
+      const copyLines = [];
+      let any = false;
+      let lastLock = "";
+      regions.forEach((item) => {
+        const readings = readingsOf(item);
+        if (item.lock && item.lock !== lastLock) {
+          const group = document.createElement("li");
+          group.className = "region-name";
+          group.textContent = `${item.lock} · held`;
+          lines.appendChild(group);
+          copyLines.push(item.lock);
+          lastLock = item.lock;
+        }
+        if ((many || item.lock) && item.label) {
+          const head = document.createElement("li");
+          head.className = "region-name";
+          const seconds = Number(item.seconds);
+          head.textContent = Number.isFinite(seconds) ? `${item.label} · ${seconds.toFixed(2)} s` : item.label;
+          lines.appendChild(head);
+          copyLines.push(item.label);
+        }
+        if (readings.length) {
+          any = true;
+          readings.forEach((line) => {
+            const row = document.createElement("li");
+            row.textContent = line;
+            lines.appendChild(row);
+            copyLines.push(line);
+          });
+        } else if (many) {
+          const row = document.createElement("li");
+          row.textContent = "No text found.";
+          lines.appendChild(row);
+          copyLines.push("No text found.");
+        }
+        if (item.annotated) {
+          const img = document.createElement("img");
+          img.className = "sheet";
+          img.alt = item.label ? `${item.label} marked sheet` : "Marked sheet with the predicted words";
+          img.src = item.annotated;
+          sheets.appendChild(img);
+        }
+      });
+      state.lastLines = copyLines;
+      answerEmpty.hidden = any || many;
+      if (!any && !many) answerEmpty.textContent = "No text found in that region.";
+      timing.textContent = `${Number(body.seconds).toFixed(2)} s`;
+      lines.classList.toggle("fresh", any);
+      copy.disabled = !any;
+      sheetNote.textContent = "Underlines mark the words. Each box is the prediction.";
+      setStep("review");
+    }
+
+    run.addEventListener("click", async () => {
+      const cameraMode = state.source === "camera";
+      if (state.busy || !state.ready) return;
+      if (cameraMode && !state.linked) return;
+      if (!cameraMode && !state.image) return;
+      const rotation = state.rotation;
+      const rois = state.rois.filter((roi) => !roi.extract).map(roiPayload);
+      if (!rois.length && state.rois.some((roi) => roi.extract)) {
+        answerEmpty.hidden = false;
+        answerEmpty.classList.add("error");
+        answerEmpty.textContent = "Feature extractor zones find the part. They are not read. Draw a region to scan it.";
+        return;
+      }
+      state.busy = true;
+      setStep("read");
+      syncButtons();
+      lines.replaceChildren();
+      lines.classList.remove("fresh");
+      answerEmpty.hidden = false;
+      answerEmpty.classList.remove("error");
+      answerEmpty.textContent = rois.length > 1 ? "Reading the regions." : "Reading the region.";
+      timing.textContent = "";
+      sheets.replaceChildren();
+      sheetNote.textContent = "The sheet appears after the reading.";
+      try {
+        const payload = cameraMode
+          ? { rotation, rois }
+          : { image: preparedCanvas().toDataURL("image/jpeg", 0.92), filename: state.name, rois };
+        const response = await fetch("/api/ocr", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "The region could not be read.");
+        showAnswer(body);
+      } catch (error) {
+        answerEmpty.classList.add("error");
+        answerEmpty.hidden = false;
+        answerEmpty.textContent = error.message || "The region could not be read.";
+        setStep("prepare");
+      } finally {
+        state.busy = false;
+        syncButtons();
+      }
+    });
+
+    copy.addEventListener("click", async () => {
+      if (!state.lastLines.length) return;
+      try {
+        await navigator.clipboard.writeText(state.lastLines.join("\n"));
+        copy.textContent = "Copied";
+        window.setTimeout(() => { copy.textContent = "Copy"; }, 1200);
+      } catch (error) {
+        copy.textContent = "Copy failed";
+      }
+    });
+
+    function showSource() {
+      const cameraMode = state.source === "camera";
+      sourcePhoto.setAttribute("aria-pressed", cameraMode ? "false" : "true");
+      sourceCamera.setAttribute("aria-pressed", cameraMode ? "true" : "false");
+      photoTools.hidden = cameraMode;
+      cameraTools.hidden = !cameraMode;
+      gigeTools.hidden = !cameraMode;
+      usbTools.hidden = !cameraMode;
+      if (!state.image) {
+        emptyTitle.textContent = cameraMode ? "Connect the Baumer camera" : "Drop the part photo";
+        emptyNote.textContent = cameraMode
+          ? "Find a Baumer camera on GigE or USB, or enter its IP."
+          : "Or switch to Camera for a Baumer GigE or USB camera.";
+      }
+      syncButtons();
+    }
+
+    function useSource(name) {
+      if (state.busy || state.source === name) return;
+      state.source = name;
+      state.rois = [];
+      state.draft = null;
+      state.locked = false;
+      state.held = false;
+      state.applied = false;
+      state.canSave = false;
+      unlockFeatures();
+      if (name === "photo" && state.image && state.name === "camera") {
+        if (state.image.close) state.image.close();
+        state.image = null;
+        canvas.hidden = true;
+        empty.hidden = false;
+      }
+      showSource();
+      if (state.image) paint();
+      else region.textContent = name === "camera" ? "No camera yet." : "No photo yet.";
+    }
+
+    sourcePhoto.addEventListener("click", () => useSource("photo"));
+    sourceCamera.addEventListener("click", () => useSource("camera"));
+
+    function showTool() {
+      const extractMode = state.tool === "extract";
+      toolRoi.setAttribute("aria-pressed", extractMode ? "false" : "true");
+      toolExtract.setAttribute("aria-pressed", extractMode ? "true" : "false");
+      canvas.style.cursor = "crosshair";
+      syncButtons();
+    }
+    toolRoi.addEventListener("click", () => {
+      state.tool = "roi";
+      showTool();
+    });
+    toolExtract.addEventListener("click", () => {
+      state.tool = "extract";
+      showTool();
+    });
+
+    function applyStatus(body) {
+      state.linked = Boolean(body.connected);
+      light.classList.toggle("on", state.linked);
+      light.setAttribute("aria-label", state.linked ? "Camera connected" : "Camera disconnected");
+      if (state.source === "camera" && !state.linked && body.error && !state.image) {
+        region.textContent = body.error;
+        region.classList.add("error");
+      } else if (state.source === "camera" && state.linked) {
+        region.classList.remove("error");
+        if (!state.image) region.textContent = "The camera picture is coming in.";
+      }
+      syncButtons();
+    }
+
+    connectBtn.addEventListener("click", () => {
+      openCamera({ ip: ip.value.trim() }, "The camera did not connect.");
+    });
+    ip.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") connectBtn.click();
+    });
+
+    function fillList(select, cameras, emptyLabel) {
+      select.replaceChildren();
+      if (!cameras.length) {
+        const option = document.createElement("option");
+        option.value = "";
+        option.textContent = emptyLabel;
+        select.appendChild(option);
+        syncButtons();
+        return;
+      }
+      cameras.forEach((camera) => {
+        const option = document.createElement("option");
+        option.value = camera.id || camera.serial || camera.ip || "";
+        option.dataset.model = camera.model || "";
+        option.dataset.serial = camera.serial || "";
+        option.dataset.ip = camera.ip || "";
+        const parts = [camera.model || "Baumer"];
+        if (camera.serial) parts.push(camera.serial);
+        if (camera.ip) parts.push(camera.ip);
+        option.textContent = parts.join(" · ");
+        select.appendChild(option);
+      });
+      syncButtons();
+    }
+
+    async function openCamera(payload, fallback) {
+      if (state.opening) return;
+      state.opening = true;
+      syncButtons();
+      useSource("camera");
+      region.classList.remove("error");
+      region.textContent = "Opening the Baumer camera.";
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 25000);
+      try {
+        const response = await fetch("/api/camera", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+        const body = await response.json();
+        applyStatus(body);
+        if (!body.connected) {
+          region.classList.add("error");
+          region.textContent = body.error || fallback;
+        }
+      } catch (error) {
+        try {
+          const follow = await fetch("/api/camera", { cache: "no-store" });
+          const body = await follow.json();
+          applyStatus(body);
+          if (body.connected) return;
+        } catch (followError) {
+          // The message below covers a lost request.
+        }
+        region.classList.add("error");
+        region.textContent = fallback;
+      } finally {
+        window.clearTimeout(timer);
+        state.opening = false;
+        syncButtons();
+      }
+    }
+
+    gigeSelect.addEventListener("change", syncButtons);
+    gigeFind.addEventListener("click", async () => {
+      useSource("camera");
+      gigeFind.disabled = true;
+      region.classList.remove("error");
+      region.textContent = "Looking for a Baumer GigE camera.";
+      try {
+        const response = await fetch("/api/gige", { cache: "no-store" });
+        const body = await response.json();
+        fillList(gigeSelect, body.cameras || [], "No GigE camera yet");
+        if (!body.cameras || !body.cameras.length) {
+          region.classList.add("error");
+          region.textContent = body.error || "No Baumer GigE camera was found.";
+          return;
+        }
+        region.classList.remove("error");
+        region.textContent = "Opening the Baumer camera.";
+        await openGige();
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = "GigE cameras could not be listed.";
+      } finally {
+        syncButtons();
+      }
+    });
+    async function openGige() {
+      if (!gigeSelect.value || state.opening) return;
+      const option = gigeSelect.selectedOptions[0];
+      const ipAddress = option && option.dataset.ip ? option.dataset.ip : "";
+      await openCamera({
+        kind: "gige",
+        ip: ipAddress || (/^\d+\.\d+\.\d+\.\d+$/.test(gigeSelect.value) ? gigeSelect.value : ""),
+        serial: option ? option.dataset.serial || "" : "",
+        model: option ? option.dataset.model || "" : "",
+      }, "The GigE camera did not open. Close Baumer Camera Explorer if it is open, then click Connect GigE again.");
+    }
+    gigeConnect.addEventListener("click", () => { openGige(); });
+
+    function fillUsb(cameras) {
+      fillList(usbSelect, cameras, "No USB camera yet");
+    }
+
+    usbSelect.addEventListener("change", syncButtons);
+    usbFind.addEventListener("click", async () => {
+      useSource("camera");
+      usbFind.disabled = true;
+      region.classList.remove("error");
+      region.textContent = "Looking for a Baumer USB camera.";
+      try {
+        const response = await fetch("/api/usb", { cache: "no-store" });
+        const body = await response.json();
+        fillUsb(body.cameras || []);
+        if (!body.cameras || !body.cameras.length) {
+          region.classList.add("error");
+          region.textContent = body.error || "No Baumer USB camera was found.";
+          return;
+        }
+        region.classList.remove("error");
+        region.textContent = "Opening the Baumer camera.";
+        await openUsb();
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = "USB cameras could not be listed.";
+      } finally {
+        syncButtons();
+      }
+    });
+    async function openUsb() {
+      if (!usbSelect.value || state.opening) return;
+      const option = usbSelect.selectedOptions[0];
+      await openCamera({
+        serial: option && option.dataset.serial ? option.dataset.serial : usbSelect.value,
+        model: option ? option.dataset.model || "" : "",
+      }, "The USB camera did not open. Close Baumer Camera Explorer if it is open, then click Connect USB again.");
+    }
+    usbConnect.addEventListener("click", () => { openUsb(); });
+
+    async function watchCamera() {
+      try {
+        const response = await fetch("/api/camera", { cache: "no-store" });
+        applyStatus(await response.json());
+      } catch (error) {
+        state.linked = false;
+        light.classList.remove("on");
+        light.setAttribute("aria-label", "Camera disconnected");
+        syncButtons();
+      }
+      window.setTimeout(watchCamera, 1000);
+    }
+
+    async function watchLive() {
+      if (state.source === "camera" && state.linked) {
+        try {
+          const response = await fetch("/api/live.jpg", { cache: "no-store" });
+          if (response.ok) {
+            const bitmap = await createImageBitmap(await response.blob());
+            if (state.source !== "camera") {
+              bitmap.close();
+            } else {
+              if (state.image && (state.image.width !== bitmap.width || state.image.height !== bitmap.height)) {
+                state.rois = [];
+                state.locked = false;
+                state.held = false;
+                unlockFeatures();
+              }
+              if (state.image && state.image.close) state.image.close();
+              state.image = bitmap;
+              state.name = "camera";
+              empty.hidden = true;
+              canvas.hidden = false;
+              if (!state.drag) paint();
+              syncButtons();
+            }
+          }
+        } catch (error) {
+          // The next poll tries again. The last frame stays on screen.
+        }
+      }
+      window.setTimeout(watchLive, 120);
+    }
+
+    async function watchModel() {
+      try {
+        const response = await fetch("/api/health");
+        const body = await response.json();
+        if (body.ready) {
+          state.ready = true;
+          syncButtons();
+          return;
+        }
+        if (body.error) return;
+      } catch (error) {
+        // The Read button stays disabled until the reader responds.
+      }
+      window.setTimeout(watchModel, 1000);
+    }
+    function unlockFeatures() {
+      fetch("/api/features", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unlock: true }),
+      }).catch(() => {});
+    }
+
+    function roiPayload(roi) {
+      const body = roi.points
+        ? { points: roi.points.map((point) => ({ x: point.x, y: point.y })) }
+        : { x: roi.x, y: roi.y, w: roi.w, h: roi.h };
+      if (roi.lock) body.lock = roi.lock;
+      if (roi.region) body.label = `Region ${roi.region}`;
+      return body;
+    }
+
+    function activeIds() {
+      return Object.keys(state.appliedIds).filter((id) => state.appliedIds[id]);
+    }
+
+    function renderLockList() {
+      lockList.replaceChildren();
+      state.locks.forEach((item) => {
+        const row = document.createElement("li");
+        const status = state.lockStatus[item.id];
+        const on = Boolean(state.appliedIds[item.id]);
+        const name = document.createElement("span");
+        name.textContent = `${item.name} · ${item.count} regions`;
+        if (status === "held") name.className = "held";
+        else if (status === "miss") name.className = "miss";
+        else if (on) name.className = "on";
+        const apply = document.createElement("button");
+        apply.type = "button";
+        apply.textContent = on ? "Stop" : "Apply";
+        apply.addEventListener("click", async () => {
+          if (state.appliedIds[item.id]) {
+            delete state.appliedIds[item.id];
+            state.follow = activeIds().length > 0;
+            state.rois = state.rois.filter((roi) => roi.lockId !== item.id);
+            delete state.lockStatus[item.id];
+            renderLockList();
+            paint();
+            return;
+          }
+          state.appliedIds[item.id] = true;
+          state.follow = true;
+          state.stopped = false;
+          renderLockList();
+          await applyLocks([item.id]);
+        });
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Delete";
+        remove.addEventListener("click", async () => {
+          await fetch("/api/locks", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ delete: true, id: item.id }),
+          });
+          delete state.appliedIds[item.id];
+          delete state.lockStatus[item.id];
+          state.follow = activeIds().length > 0;
+          state.rois = state.rois.filter((roi) => roi.lockId !== item.id);
+          await loadLocks();
+          paint();
+        });
+        row.append(name, apply, remove);
+        lockList.appendChild(row);
+      });
+      syncButtons();
+    }
+
+    async function loadLocks() {
+      try {
+        const response = await fetch("/api/locks", { cache: "no-store" });
+        const body = await response.json();
+        state.locks = Array.isArray(body.locks) ? body.locks : [];
+      } catch (error) {
+        state.locks = [];
+      }
+      renderLockList();
+    }
+
+    async function applyLocks(ids) {
+      const pictureReady = state.source === "camera" ? state.linked : Boolean(state.image);
+      const active = ids && ids.length ? ids : activeIds();
+      if (state.applying || !pictureReady || !active.length) return;
+      state.applying = true;
+      const payload = { confidence: state.confidence, rotation: state.rotation, ids: active };
+      if (state.source === "photo") {
+        payload.image = preparedCanvas().toDataURL("image/jpeg", 0.92);
+        payload.filename = state.name;
+      }
+      try {
+        const response = await fetch("/api/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "The locks could not be applied.");
+        const placed = [];
+        state.lockStatus = {};
+        (body.locks || []).forEach((lock) => {
+          state.lockStatus[lock.id] = lock.held ? "held" : "miss";
+          if (!lock.held) return;
+          (lock.rois || []).forEach((roi, index) => {
+            const points = roi.points || roi;
+            placed.push({
+              points,
+              extract: Boolean(roi.extract),
+              lock: lock.name,
+              lockId: lock.id,
+              region: index + 1,
+              held: !roi.extract,
+            });
+          });
+        });
+        const touched = new Set(active);
+        state.rois = state.rois.filter((roi) => !touched.has(roi.lockId)).concat(placed);
+        state.applied = placed.length > 0;
+        state.locked = false;
+        region.classList.remove("error");
+        paint();
+        renderLockList();
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = error.message || "The locks could not be applied.";
+      } finally {
+        state.applying = false;
+        syncButtons();
+      }
+    }
+
+    lockBtn.addEventListener("click", async () => {
+      if (state.busy) return;
+      if (state.follow || state.locked) {
+        state.follow = false;
+        state.stopped = true;
+        state.appliedIds = {};
+        state.locked = false;
+        state.held = false;
+        state.rois = state.rois.filter((roi) => !roi.lockId);
+        unlockFeatures();
+        paint();
+        renderLockList();
+        return;
+      }
+      const rois = state.rois.map((roi) => {
+        const body = roi.points
+          ? { points: roi.points.map((point) => ({ x: point.x, y: point.y })) }
+          : { x: roi.x, y: roi.y, w: roi.w, h: roi.h };
+        if (roi.extract) body.extract = true;
+        return body;
+      });
+      const payload = { rotation: state.source === "camera" ? state.rotation : 0, rois };
+      if (state.source === "photo") {
+        payload.image = preparedCanvas().toDataURL("image/jpeg", 0.92);
+        payload.filename = state.name;
+      }
+      lockBtn.disabled = true;
+      try {
+        const response = await fetch("/api/features", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.locked) {
+          region.classList.add("error");
+          region.textContent = body.error || "Not enough detail to follow.";
+          return;
+        }
+        region.classList.remove("error");
+        state.locked = true;
+        state.applied = false;
+        state.canSave = true;
+        state.held = false;
+        state.matches = body.features || 0;
+        state.rois = state.rois.map((roi, index) => ({
+          points: roi.points || rectPoints(roi),
+          region: index + 1,
+          extract: Boolean(roi.extract),
+        }));
+        paint();
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = "The feature extractor could not start.";
+      } finally {
+        syncButtons();
+      }
+    });
+
+    saveLock.addEventListener("click", async () => {
+      if (!state.canSave) return;
+      saveLock.disabled = true;
+      try {
+        const response = await fetch("/api/locks", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: lockName.value }),
+        });
+        const body = await response.json();
+        if (!response.ok || !body.saved) {
+          region.classList.add("error");
+          region.textContent = body.error || "The lock could not be saved.";
+          return;
+        }
+        region.classList.remove("error");
+        lockName.value = "";
+        state.canSave = false;
+        await loadLocks();
+      } catch (error) {
+        region.classList.add("error");
+        region.textContent = "The lock could not be saved.";
+      } finally {
+        syncButtons();
+      }
+    });
+
+    applyLocksBtn.addEventListener("click", () => { applyLocks(); });
+
+    confidence.addEventListener("input", () => {
+      state.confidence = Number(confidence.value);
+      confidenceValue.textContent = String(state.confidence);
+      if (state.applied || state.follow) {
+        window.clearTimeout(state.applyTimer);
+        state.applyTimer = window.setTimeout(applyLocks, 300);
+      } else if (state.locked && !state.drag) {
+        paint();
+      }
+    });
+
+    async function watchFeatures() {
+      const cameraLive = state.source === "camera" && state.linked;
+      if (state.follow && !state.stopped && state.locks.length && cameraLive && !state.busy && !state.drag) {
+        await applyLocks();
+      }
+      window.setTimeout(watchFeatures, 280);
+    }
+
+    watchModel();
+    watchCamera();
+    watchLive();
+    watchFeatures();
+    loadLocks();
+  </script>
+</body>
+</html>
